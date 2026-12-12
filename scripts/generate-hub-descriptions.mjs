@@ -8,6 +8,7 @@ import {
   dockerTagLink,
   markdownTable,
   parseArgs,
+  selectTargets,
   sourceLabel,
 } from "./lib/catalog.mjs";
 
@@ -122,11 +123,10 @@ function main() {
   const descriptionsRoot = args.descriptions || "descriptions";
   const outputRoot = args.output || "reports/hub-descriptions";
 
-  let agents = loadAgentCatalog(catalogPath, definitionsPath);
-  if (args.targets) {
-    const targets = new Set(args.targets.split(",").map((t) => t.trim()));
-    agents = agents.filter((agent) => targets.has(agent.target));
-  }
+  const agents = selectTargets(
+    loadAgentCatalog(catalogPath, definitionsPath),
+    args.targets,
+  );
 
   for (const agent of agents) {
     processAgent(agent, descriptionsRoot, outputRoot);

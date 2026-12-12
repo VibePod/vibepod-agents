@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs, readJson } from "./lib/catalog.mjs";
+import { parseArgs, readJson, selectTargets } from "./lib/catalog.mjs";
 
 const HUB_API = "https://hub.docker.com/v2";
 
@@ -96,11 +96,10 @@ async function main() {
     throw new Error("DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be set");
   }
 
-  let agents = readJson(definitionsPath).agents || [];
-  if (args.targets) {
-    const targets = new Set(args.targets.split(",").map((t) => t.trim()));
-    agents = agents.filter((agent) => targets.has(agent.target));
-  }
+  const agents = selectTargets(
+    readJson(definitionsPath).agents || [],
+    args.targets,
+  );
 
   const jwt = await loginToDockerHub(DOCKERHUB_USERNAME, DOCKERHUB_TOKEN);
   const failures = await pushDescriptions({

@@ -228,3 +228,22 @@ export function parseArgs(argv) {
   }
   return args;
 }
+
+// Narrows agents to a comma-separated --targets value. Unknown names fail so a
+// typo cannot turn a manual run into a silent no-op.
+export function selectTargets(agents, targetsArg) {
+  const requested = (targetsArg || "")
+    .split(",")
+    .map((target) => target.trim())
+    .filter(Boolean);
+  if (requested.length === 0) return agents;
+
+  const known = new Set(agents.map((agent) => agent.target));
+  const unknown = requested.filter((target) => !known.has(target));
+  if (unknown.length > 0) {
+    throw new Error(`Unknown targets: ${unknown.join(", ")}`);
+  }
+
+  const wanted = new Set(requested);
+  return agents.filter((agent) => wanted.has(agent.target));
+}
