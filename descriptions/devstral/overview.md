@@ -3,5 +3,5 @@
 ## Image
 
 - Debian Bookworm slim base, installed with the official Vibe installer
-- Runs as root inside the container (no UID mapping)
+- Runs as root inside the container (no UID mapping), so files it writes to the mounted workspace are owned by root
 - Includes `git`, `curl` and Node.js

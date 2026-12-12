@@ -23,6 +23,9 @@ export const FULL_DESCRIPTION_LIMIT = 25000;
 // Targets that VibePod starts under a different agent name.
 const VIBEPOD_AGENT_NAMES = { devstral: "vibe" };
 
+// Targets whose image runs as root and ignores USER_UID/USER_GID.
+const ROOT_TARGETS = new Set(["devstral"]);
+
 function imageFor(agent) {
   return `vibepod/${agent.image_name || agent.target}`;
 }
@@ -56,6 +59,9 @@ export function renderOverview(agent, body, { releaseLimit = 10 } = {}) {
   const image = imageFor(agent);
   const vibepodAgent = VIBEPOD_AGENT_NAMES[agent.target] || agent.target;
   const platforms = (agent.platforms || []).map((p) => `\`${p}\``).join(", ");
+  const userMapping = ROOT_TARGETS.has(agent.target)
+    ? []
+    : ["  -e USER_UID=$(id -u) \\", "  -e USER_GID=$(id -g) \\"];
 
   return [
     `# ${image}\n`,
@@ -67,8 +73,7 @@ export function renderOverview(agent, body, { releaseLimit = 10 } = {}) {
     "",
     "# with plain Docker",
     "docker run -it --rm \\",
-    "  -e USER_UID=$(id -u) \\",
-    "  -e USER_GID=$(id -g) \\",
+    ...userMapping,
     '  -v "$(pwd)":/workspace \\',
     `  ${image}`,
     "```\n",

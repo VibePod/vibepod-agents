@@ -101,6 +101,14 @@ test("renderOverview uses the VibePod agent name when it differs from the target
   assert.ok(overview.includes("vp run vibe\n"));
 });
 
+test("renderOverview passes USER_UID/USER_GID only to images that map them", () => {
+  assert.ok(renderOverview(AGENT, "Intro.").includes("-e USER_UID=$(id -u)"));
+
+  const overview = renderOverview({ ...AGENT, target: "devstral" }, "Intro.");
+  assert.ok(!overview.includes("USER_UID"));
+  assert.ok(overview.includes("docker run -it --rm \\\n  -v "));
+});
+
 test("processAgent writes trimmed short description and rendered overview", () => {
   const sources = tmpDir();
   const output = tmpDir();
