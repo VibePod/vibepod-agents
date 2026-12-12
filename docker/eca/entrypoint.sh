@@ -16,9 +16,11 @@ export SHELL=/bin/bash
 
 # Config and rules, logins and chats, and eca-cli's own state.
 STATE_DIRS="$XDG_CONFIG_HOME/eca $XDG_CACHE_HOME/eca $XDG_STATE_HOME/eca"
+# VibePod mounts installed skills here, ECA's own global skills directory.
+SKILLS_DIR="$XDG_CONFIG_HOME/eca/skills"
 
 # shellcheck disable=SC2086 # STATE_DIRS is a space-separated list by design.
-mkdir -p "$HOME" $STATE_DIRS "$HOME/.agents/skills" /workspace
+mkdir -p "$HOME" $STATE_DIRS "$SKILLS_DIR" "$HOME/.agents/skills" /workspace
 
 if [ "$USER_UID" -eq 0 ]; then
     exec "$@"
@@ -88,8 +90,8 @@ fi
 own_paths "$HOME" "$HOME/.config" "$HOME/.cache" "$HOME/.local" "$HOME/.local/state"
 # shellcheck disable=SC2086
 own_paths $STATE_DIRS
-own_paths "$HOME/.agents" "$HOME/.agents/skills"
-set_mode 755 "$HOME" "$HOME/.agents" "$HOME/.agents/skills"
+own_paths "$SKILLS_DIR" "$HOME/.agents" "$HOME/.agents/skills"
+set_mode 755 "$HOME" "$SKILLS_DIR" "$HOME/.agents" "$HOME/.agents/skills"
 # Logins (OAuth tokens, API keys entered with /login), provider keys written
 # into config.json and the chat history live here; keep them private.
 # shellcheck disable=SC2086

@@ -78,7 +78,7 @@ ENV HOME=/config \
 ENV TERM=xterm-256color \
     LANG=C.UTF-8
 
-RUN mkdir -p /config/.config/eca /config/.cache/eca /config/.local/state/eca \
+RUN mkdir -p /config/.config/eca/skills /config/.cache/eca /config/.local/state/eca \
     /config/.agents/skills /workspace
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
