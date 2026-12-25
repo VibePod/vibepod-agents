@@ -116,6 +116,28 @@ test("Warp Dockerfile pins a fallback version for direct builds", async () => {
   assert.match(dockerfile, /^ENV WARP_TUI_DISABLE_AUTOUPDATE=1$/m);
 });
 
+test("Blablador Dockerfile pins a fallback version and checks the signed release", async () => {
+  const dockerfile = await readFile(
+    join(repoRoot, "docker/blablador/Dockerfile"),
+    "utf8",
+  );
+
+  assert.match(dockerfile, /^ARG BLA_VERSION=\d+\.\d+\.\d+$/m);
+  assert.match(
+    dockerfile,
+    /github\.com\/surak\/blablador-ios\/releases\/download\/v\$\{BLA_VERSION\}/,
+  );
+  // Automation passes the raw tag ("v4.2.2"); the URL adds its own "v".
+  assert.match(dockerfile, /BLA_VERSION="\$\{BLA_VERSION#v\}"/);
+  assert.match(
+    dockerfile,
+    /openssl pkeyutl -verify -pubin -inkey release\.pem/,
+  );
+  assert.match(dockerfile, /sha256sum -c --ignore-missing SHA256SUMS\.txt/);
+  assert.match(dockerfile, /^ENV BLA_NO_UPDATE_CHECK=1 \\$/m);
+  assert.match(dockerfile, /^ {4}BLABLADOR_NO_KEYRING=1$/m);
+});
+
 test("smoke runner skips cleanly when Docker is unavailable", async () => {
   const tempDir = await mkdtemp(join(tmpdir(), "vibepod-agents-smoke-"));
   try {
