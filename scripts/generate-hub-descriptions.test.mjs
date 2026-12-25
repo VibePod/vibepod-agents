@@ -109,6 +109,22 @@ test("renderOverview passes USER_UID/USER_GID only to images that map them", () 
   assert.ok(overview.includes("docker run -it --rm \\\n  -v "));
 });
 
+test("renderOverview keeps an image's state in a named volume where it has one", () => {
+  const overview = renderOverview({ ...AGENT, target: "freebuff" }, "Intro.");
+  assert.ok(
+    overview.includes(
+      '  -v "$(pwd)":/workspace \\\n  -v vibepod-freebuff:/freebuff \\\n  vibepod/codex\n',
+    ),
+  );
+  assert.ok(
+    renderOverview({ ...AGENT, target: "warp" }, "Intro.").includes(
+      "  -v vibepod-warp:/config \\\n",
+    ),
+  );
+
+  assert.ok(!renderOverview(AGENT, "Intro.").includes("vibepod-codex"));
+});
+
 test("processAgent writes trimmed short description and rendered overview", () => {
   const sources = tmpDir();
   const output = tmpDir();

@@ -26,6 +26,23 @@ const VIBEPOD_AGENT_NAMES = { devstral: "vibe" };
 // Targets whose image runs as root and ignores USER_UID/USER_GID.
 const ROOT_TARGETS = new Set(["devstral"]);
 
+// Where an image keeps its login and downloads when nothing tells it
+// otherwise (its HOME, or the directory its entrypoint links the CLI's config
+// to). The plain Docker command keeps it in a named volume, as VibePod does
+// with its own mount: without one, --rm loses the login on every run.
+const STATE_DIRS = {
+  cline: "/config",
+  cursor: "/config",
+  dsh: "/config",
+  freebuff: "/freebuff",
+  jcode: "/config",
+  junie: "/config",
+  pi: "/config",
+  qwen: "/qwen",
+  tau: "/config",
+  warp: "/config",
+};
+
 function imageFor(agent) {
   return `vibepod/${agent.image_name || agent.target}`;
 }
@@ -62,6 +79,10 @@ export function renderOverview(agent, body, { releaseLimit = 10 } = {}) {
   const userMapping = ROOT_TARGETS.has(agent.target)
     ? []
     : ["  -e USER_UID=$(id -u) \\", "  -e USER_GID=$(id -g) \\"];
+  const stateDir = STATE_DIRS[agent.target];
+  const stateVolume = stateDir
+    ? [`  -v vibepod-${agent.target}:${stateDir} \\`]
+    : [];
 
   return [
     `# ${image}\n`,
@@ -75,6 +96,7 @@ export function renderOverview(agent, body, { releaseLimit = 10 } = {}) {
     "docker run -it --rm \\",
     ...userMapping,
     '  -v "$(pwd)":/workspace \\',
+    ...stateVolume,
     `  ${image}`,
     "```\n",
     "## Platforms\n",
