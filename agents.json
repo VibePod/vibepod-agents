@@ -261,6 +261,19 @@
           "pattern": "releases\\.warp\\.dev/stable/([A-Za-z0-9._-]+)/tui/"
         }
       }
+    },
+    {
+      "target": "blablador",
+      "image_name": "blablador",
+      "docker_context": "docker/blablador",
+      "dockerfile": "docker/blablador/Dockerfile",
+      "version_command": "bla --version",
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "BLA_VERSION",
+      "automation": {
+        "enabled": true,
+        "source": { "type": "github_release", "repo": "surak/blablador-ios" }
+      }
     }
   ]
 }

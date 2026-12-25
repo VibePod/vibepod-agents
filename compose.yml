@@ -114,3 +114,9 @@ services:
     build:
       context: ./docker/warp
       dockerfile: Dockerfile
+
+  blablador:
+    image: ${AGENT_NAMESPACE:-vibepod}/blablador:${IMAGE_TAG:-latest}
+    build:
+      context: ./docker/blablador
+      dockerfile: Dockerfile
