@@ -462,3 +462,90 @@ test("fetchLatestVersion fails loudly for download redirect errors", async () =>
     /does not match/,
   );
 });
+
+test("fetchLatestVersion reads the version from a JSON release manifest", async () => {
+  const requested = [];
+  const fakeFetch = async (url) => {
+    requested.push(url);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: "3.14.0",
+        packages: [
+          {
+            download: "3.14.0/kirocli-x86_64-linux.tar.gz",
+            sha256:
+              "bd4b2664823f832994701aca7658d58ba6fd438c35f1146b6e34f5feed424852",
+          },
+        ],
+      }),
+    };
+  };
+  const url = "https://prod.download.cli.kiro.dev/stable/latest/manifest.json";
+
+  const resolved = await fetchLatestVersion(
+    { type: "json", url, field: "version" },
+    fakeFetch,
+  );
+
+  assert.deepEqual(resolved, { supported: true, latestVersion: "3.14.0" });
+  assert.deepEqual(requested, [url]);
+});
+
+test("fetchLatestVersion follows a dotted field into nested JSON", async () => {
+  const resolved = await fetchLatestVersion(
+    {
+      type: "json",
+      url: "https://example.com/release.json",
+      field: "info.version",
+    },
+    async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ info: { version: "1.2.3" } }),
+    }),
+  );
+
+  assert.deepEqual(resolved, { supported: true, latestVersion: "1.2.3" });
+});
+
+test("fetchLatestVersion fails loudly for JSON manifest errors", async () => {
+  const source = {
+    type: "json",
+    url: "https://prod.download.cli.kiro.dev/stable/latest/manifest.json",
+    field: "version",
+  };
+
+  await assert.rejects(
+    fetchLatestVersion({ type: "json", url: source.url }, async () => {
+      throw new Error("should not be called");
+    }),
+    /Missing JSON url or field/,
+  );
+
+  await assert.rejects(
+    fetchLatestVersion(source, async () => ({ ok: false, status: 403 })),
+    /Failed to fetch https:\/\/prod\.download\.cli\.kiro\.dev\/\S+ \(403\)/,
+  );
+
+  for (const payload of [{}, { version: 3 }, { version: "" }, null]) {
+    await assert.rejects(
+      fetchLatestVersion(source, async () => ({
+        ok: true,
+        status: 200,
+        json: async () => payload,
+      })),
+      /has no version string at version/,
+    );
+  }
+
+  await assert.rejects(
+    fetchLatestVersion({ ...source, field: "release.version" }, async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ release: "3.14.0" }),
+    })),
+    /has no version string at release\.version/,
+  );
+});
