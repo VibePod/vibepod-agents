@@ -114,3 +114,9 @@ services:
     build:
       context: ./docker/warp
       dockerfile: Dockerfile
+
+  kiro:
+    image: ${AGENT_NAMESPACE:-vibepod}/kiro:${IMAGE_TAG:-latest}
+    build:
+      context: ./docker/kiro
+      dockerfile: Dockerfile
