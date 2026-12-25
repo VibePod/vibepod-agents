@@ -3,7 +3,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs, readJson, selectTargets } from "./lib/catalog.mjs";
+import {
+  dockerRepoFor,
+  parseArgs,
+  readJson,
+  selectTargets,
+} from "./lib/catalog.mjs";
 
 const HUB_API = "https://hub.docker.com/v2";
 
@@ -60,7 +65,7 @@ export async function pushDescriptions({
   const failures = [];
   for (const agent of agents) {
     const outputDir = path.join(outputRoot, agent.target);
-    const repository = `${namespace}/${agent.image_name || agent.target}`;
+    const repository = dockerRepoFor(agent, namespace);
     try {
       const updated = await pushDescription({
         repository,
@@ -89,6 +94,7 @@ async function main() {
   const args = parseArgs(process.argv);
   const definitionsPath = args.definitions || "agents.json";
   const outputRoot = args.output || "reports/hub-descriptions";
+  // Generate with the same --namespace: the overview names the image.
   const namespace = args.namespace || "vibepod";
   const { DOCKERHUB_USERNAME, DOCKERHUB_TOKEN } = process.env;
 

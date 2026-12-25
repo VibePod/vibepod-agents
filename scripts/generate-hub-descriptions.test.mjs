@@ -125,6 +125,19 @@ test("renderOverview keeps an image's state in a named volume where it has one",
   assert.ok(!renderOverview(AGENT, "Intro.").includes("vibepod-codex"));
 });
 
+test("renderOverview names the image in the namespace it is published to", () => {
+  const overview = renderOverview(AGENT, "Intro.", { namespace: "acme" });
+
+  assert.ok(overview.startsWith("# acme/codex\n"));
+  assert.ok(overview.includes("  acme/codex\n```"));
+  assert.ok(
+    overview.includes(
+      "https://hub.docker.com/r/acme/codex/tags?name=2026.03.1",
+    ),
+  );
+  assert.ok(!overview.includes("vibepod/codex"));
+});
+
 test("processAgent writes trimmed short description and rendered overview", () => {
   const sources = tmpDir();
   const output = tmpDir();

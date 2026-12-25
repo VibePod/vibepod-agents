@@ -156,7 +156,7 @@ Claude image note:
 
 ## Docker Hub Descriptions
 
-Each target has a hand-written `descriptions/<target>/short-description.txt` (at most 100 characters) and `descriptions/<target>/overview.md` (intro and image notes). `scripts/generate-hub-descriptions.mjs` wraps the overview with usage, platforms and tags from `agents.json` plus the ten most recent releases from the wiki state, and writes the result to `reports/hub-descriptions/`. `scripts/push-hub-descriptions.mjs` uploads it with the `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` secrets; repositories that are not published yet are skipped.
+Each target has a hand-written `descriptions/<target>/short-description.txt` (at most 100 characters) and `descriptions/<target>/overview.md` (intro and image notes). `scripts/generate-hub-descriptions.mjs` wraps the overview with usage, platforms and tags from `agents.json` plus the ten most recent releases from the wiki state, and writes the result to `reports/hub-descriptions/`. `scripts/push-hub-descriptions.mjs` uploads it with the `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` secrets; repositories that are not published yet are skipped. Both take `--namespace` (default `vibepod`) for a fork that publishes elsewhere; give both the same one, since the overview names the image.
 
 ```bash
 node scripts/generate-hub-descriptions.mjs --catalog wiki/automation/agent-versions.json

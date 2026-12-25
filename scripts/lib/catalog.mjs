@@ -43,9 +43,9 @@ export function markdownTable(headers, rows) {
   return [headerLine, separatorLine, ...rowLines].join("\n");
 }
 
-function dockerRepoFor(agent) {
+export function dockerRepoFor(agent, namespace = "vibepod") {
   const imageName = agent?.image_name || agent?.target || "";
-  return `vibepod/${imageName}`;
+  return `${namespace}/${imageName}`;
 }
 
 function dockerRepoLink(agent) {
@@ -53,11 +53,11 @@ function dockerRepoLink(agent) {
   return `[${repo}](https://hub.docker.com/r/${repo})`;
 }
 
-export function dockerTagLink(agent, tag) {
+export function dockerTagLink(agent, tag, namespace = "vibepod") {
   if (!tag) {
     return "";
   }
-  const repo = dockerRepoFor(agent);
+  const repo = dockerRepoFor(agent, namespace);
   return `[${tag}](https://hub.docker.com/r/${repo}/tags?name=${encodeURIComponent(tag)})`;
 }
 
