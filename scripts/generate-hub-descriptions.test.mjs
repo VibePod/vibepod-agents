@@ -122,7 +122,26 @@ test("renderOverview keeps an image's state in a named volume where it has one",
     ),
   );
 
+  assert.ok(
+    renderOverview({ ...AGENT, target: "gemini" }, "Intro.").includes(
+      "  -v vibepod-gemini:/home/gemini \\\n",
+    ),
+  );
+
   assert.ok(!renderOverview(AGENT, "Intro.").includes("vibepod-codex"));
+});
+
+test("renderOverview publishes the dsh web UI so the host can open it", () => {
+  const overview = renderOverview({ ...AGENT, target: "dsh" }, "Intro.");
+  assert.ok(
+    overview.includes(
+      "  -v vibepod-dsh:/config \\\n  -e VIBEPOD_WEB_FORWARD_PORT=3081 \\\n  -p 127.0.0.1:3080:3081 \\\n  vibepod/codex\n",
+    ),
+  );
+
+  assert.ok(
+    !renderOverview(AGENT, "Intro.").includes("VIBEPOD_WEB_FORWARD_PORT"),
+  );
 });
 
 test("renderOverview names the image in the namespace it is published to", () => {

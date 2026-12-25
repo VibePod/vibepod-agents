@@ -36,12 +36,21 @@ const STATE_DIRS = {
   cursor: "/config",
   dsh: "/config",
   freebuff: "/freebuff",
+  // The entrypoint sets HOME=/home/gemini for the CLI's logs and config.
+  gemini: "/home/gemini",
   jcode: "/config",
   junie: "/config",
   pi: "/config",
   qwen: "/qwen",
   tau: "/config",
   warp: "/config",
+};
+
+// Options an image needs to be usable from the host. dsh's web UI listens on
+// 127.0.0.1:3080 inside the container; the entrypoint forwards it to
+// VIBEPOD_WEB_FORWARD_PORT, which the host can then reach once published.
+const RUN_OPTIONS = {
+  dsh: ["  -e VIBEPOD_WEB_FORWARD_PORT=3081 \\", "  -p 127.0.0.1:3080:3081 \\"],
 };
 
 export function generateReleasesSection(
@@ -101,6 +110,7 @@ export function renderOverview(
     ...userMapping,
     '  -v "$(pwd)":/workspace \\',
     ...stateVolume,
+    ...(RUN_OPTIONS[agent.target] || []),
     `  ${image}`,
     "```\n",
     "## Platforms\n",
