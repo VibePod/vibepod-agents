@@ -14,6 +14,7 @@ const ENTRYPOINTS_WITH_PROXY_CA = [
   "docker/claude/entrypoint.sh",
   "docker/agy/entrypoint.sh",
   "docker/cline/entrypoint.sh",
+  "docker/kiro/entrypoint.sh",
 ];
 
 const FAKE_CERT = [

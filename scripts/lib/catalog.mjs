@@ -83,6 +83,10 @@ function sourceLabel(agent) {
     const url = source.url || "";
     return `[redirect:${url}](${url})`;
   }
+  if (source.type === "json") {
+    const url = source.url || "";
+    return `[json:${url}](${url})`;
+  }
   if (source.type === "manual") {
     return "manual";
   }

@@ -19,6 +19,7 @@ function sourceLabel(source) {
   if (source.type === "github_release") return `github:${source.repo}`;
   if (source.type === "install_script") return `script:${source.url}`;
   if (source.type === "redirect") return `redirect:${source.url}`;
+  if (source.type === "json") return `json:${source.url}`;
   if (source.type === "manual") return "manual";
   return source.type || "unknown";
 }
@@ -233,6 +234,41 @@ export async function fetchLatestVersion(source, fetchImpl = fetch) {
     return {
       supported: true,
       latestVersion: match[1],
+    };
+  }
+
+  // Vendors that publish a release manifest (Kiro CLI) name the current
+  // version in a JSON document; `field` is the dotted path to that string.
+  if (source.type === "json") {
+    if (!source.url || !source.field) {
+      throw new Error("Missing JSON url or field in source config");
+    }
+
+    const response = await fetchImpl(source.url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "vibepod-agents-auto-release",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${source.url} (${response.status})`);
+    }
+
+    const payload = await response.json();
+    const version = source.field
+      .split(".")
+      .reduce(
+        (value, key) =>
+          value !== null && typeof value === "object" ? value[key] : undefined,
+        payload,
+      );
+    if (typeof version !== "string" || !version) {
+      throw new Error(`${source.url} has no version string at ${source.field}`);
+    }
+
+    return {
+      supported: true,
+      latestVersion: version,
     };
   }
 

@@ -116,6 +116,23 @@ test("Warp Dockerfile pins a fallback version for direct builds", async () => {
   assert.match(dockerfile, /^ENV WARP_TUI_DISABLE_AUTOUPDATE=1$/m);
 });
 
+test("Kiro Dockerfile pins a fallback version for direct builds", async () => {
+  const dockerfile = await readFile(
+    join(repoRoot, "docker/kiro/Dockerfile"),
+    "utf8",
+  );
+
+  assert.match(dockerfile, /^ARG KIRO_VERSION=\d+\.\d+\.\d+$/m);
+  assert.match(
+    dockerfile,
+    /prod\.download\.cli\.kiro\.dev\/stable\/\$\{KIRO_VERSION\}/,
+  );
+  // The download is checked against the SHA256 published beside it.
+  assert.match(dockerfile, /\$\{KIRO_PKG\}\.sha256/);
+  assert.match(dockerfile, /sha256sum -c -/);
+  assert.match(dockerfile, /^ENV KIRO_NO_AUTO_UPDATE=1\b/m);
+});
+
 test("smoke runner skips cleanly when Docker is unavailable", async () => {
   const tempDir = await mkdtemp(join(tmpdir(), "vibepod-agents-smoke-"));
   try {

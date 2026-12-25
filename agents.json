@@ -261,6 +261,23 @@
           "pattern": "releases\\.warp\\.dev/stable/([A-Za-z0-9._-]+)/tui/"
         }
       }
+    },
+    {
+      "target": "kiro",
+      "image_name": "kiro",
+      "docker_context": "docker/kiro",
+      "dockerfile": "docker/kiro/Dockerfile",
+      "version_command": "kiro-cli --version",
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "KIRO_VERSION",
+      "automation": {
+        "enabled": true,
+        "source": {
+          "type": "json",
+          "url": "https://prod.download.cli.kiro.dev/stable/latest/manifest.json",
+          "field": "version"
+        }
+      }
     }
   ]
 }
