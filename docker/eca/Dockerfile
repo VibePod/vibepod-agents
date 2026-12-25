@@ -22,13 +22,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # ECA_VERSION is the tracked version: automation passes the server's GitHub
-# release tag (e.g. "0.173.1"). eca-cli is released on every push to its main
+# release tag (e.g. "0.184.2"). eca-cli is released on every push to its main
 # branch and is built against the newest server, so the image takes its latest
-# release at build time unless ECA_CLI_VERSION pins one (e.g. "0.1.107").
+# release at build time unless ECA_CLI_VERSION pins one (e.g. "0.2.117").
 # Both are checked against the .sha256 files published next to the assets.
 # With `eca` on PATH, eca-cli runs it and never downloads or updates a server
 # of its own into the persisted mount.
-ARG ECA_VERSION=0.173.1
+ARG ECA_VERSION=0.184.2
 ARG ECA_CLI_VERSION=latest
 ARG TARGETARCH
 RUN case "${TARGETARCH:-amd64}" in \
