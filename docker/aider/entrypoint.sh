@@ -11,29 +11,57 @@ HOME=${HOME:-/config}
 export HOME
 export SHELL=/bin/bash
 
-# The persisted mount is writable by the runtime user, so a planted symlink
-# could redirect root-owned chown/chmod onto files outside it (for example this
-# entrypoint). Refuse any path that is, or passes through, a symlink below $HOME.
-passes_through_symlink() {
-    _path=$1
-    while :; do
-        if [ -L "$_path" ]; then
-            return 0
-        fi
-        case "$_path" in
-            "$HOME" | / | .) return 1 ;;
-        esac
-        _path=$(dirname "$_path")
-    done
+# The persisted mount is writable by the runtime user, who could swap a
+# directory in it for a symlink, also while this runs, and so redirect a
+# root-owned chown, chmod or mkdir onto files outside it (for example this
+# entrypoint). in_dir therefore walks from $HOME to the directory one real
+# directory at a time, checks that each one it entered is the one it looked at,
+# and runs the command there on ".", which no later swap can change. With -c it
+# creates missing directories on the way. A symlink on the way skips the
+# command with a warning.
+in_dir() {
+    _create=
+    if [ "$1" = -c ]; then
+        _create=1
+        shift
+    fi
+    _dir=$1
+    shift
+    case $_dir in
+        "$HOME") _rel= ;;
+        "$HOME"/*) _rel=${_dir#"$HOME"/} ;;
+        *) return 1 ;;
+    esac
+    _rc=0
+    (
+        cd "$HOME" || exit 1
+        set -f
+        IFS=/
+        for _part in $_rel; do
+            [ -n "$_part" ] || continue
+            if [ -n "$_create" ] && [ ! -e "$_part" ] && [ ! -L "$_part" ]; then
+                mkdir "./$_part" 2>/dev/null || exit 1
+            fi
+            if [ -L "$_part" ]; then
+                exit 2
+            fi
+            [ -d "$_part" ] || exit 1
+            _seen=$(stat -c %d:%i -- "./$_part") || exit 1
+            cd "./$_part" || exit 1
+            [ "$(stat -c %d:%i .)" = "$_seen" ] || exit 2
+        done
+        unset IFS
+        "$@" 2>/dev/null
+    ) || _rc=$?
+    if [ "$_rc" -eq 2 ]; then
+        echo "vibepod: warning: not following the symlinked path $_dir" >&2
+    fi
+    return "$_rc"
 }
 
 own_paths() {
     for p in "$@"; do
-        if passes_through_symlink "$p"; then
-            echo "vibepod: warning: not changing ownership of symlinked path $p" >&2
-            continue
-        fi
-        chown -h "$USER_UID:$USER_GID" "$p" 2>/dev/null || true
+        in_dir "$p" chown -h "$USER_UID:$USER_GID" . || true
     done
 }
 
@@ -42,11 +70,7 @@ own_paths() {
 # -P never follows a symlink below the directory and -h changes the link itself.
 own_trees() {
     for p in "$@"; do
-        if passes_through_symlink "$p"; then
-            echo "vibepod: warning: not changing ownership of symlinked path $p" >&2
-            continue
-        fi
-        chown -R -P -h "$USER_UID:$USER_GID" "$p" 2>/dev/null || true
+        in_dir "$p" chown -R -P -h "$USER_UID:$USER_GID" . || true
     done
 }
 
@@ -54,31 +78,36 @@ set_mode() {
     mode=$1
     shift
     for p in "$@"; do
-        if passes_through_symlink "$p"; then
-            echo "vibepod: warning: not changing permissions of symlinked path $p" >&2
-            continue
-        fi
-        chmod "$mode" "$p" 2>/dev/null || true
+        in_dir "$p" chmod "$mode" . || true
     done
 }
 
-# As root, mkdir -p creates directories wherever a symlink planted in the
-# persisted mount points, so the state directories are only made below real ones.
 make_dirs() {
     for p in "$@"; do
-        if passes_through_symlink "$p"; then
-            echo "vibepod: warning: not creating symlinked path $p" >&2
-            continue
-        fi
-        mkdir -p "$p"
+        in_dir -c "$p" true || true
     done
+}
+
+# Run as root too: whatever an earlier run as another uid left would otherwise
+# stay writable to that uid, and root would read it.
+hand_over() {
+    own_paths "$HOME"
+    own_trees "$HOME/.aider"
+    # Aider also reads these from the home directory. -h changes a link itself,
+    # and a private mode stays as it is.
+    in_dir "$HOME" chown -h "$USER_UID:$USER_GID" ./.env ./.aider.conf.yml \
+        ./.aider.model.settings.yml ./.aider.model.metadata.json || true
+    set_mode 755 "$HOME"
+    # The OpenRouter OAuth key (oauth-keys.env), the analytics id and the model
+    # metadata caches live here; keep them private.
+    set_mode 700 "$HOME/.aider"
 }
 
 mkdir -p "$HOME" /workspace
 make_dirs "$HOME/.aider"
 
 if [ "$USER_UID" -eq 0 ]; then
-    set_mode 700 "$HOME/.aider"
+    hand_over
     exec "$@"
 fi
 
@@ -105,12 +134,7 @@ else
     USER_NAME=$(getent passwd "$USER_UID" | cut -d: -f1)
 fi
 
-own_paths "$HOME"
-own_trees "$HOME/.aider"
-set_mode 755 "$HOME"
-# The OpenRouter OAuth key (oauth-keys.env), the analytics id and the model
-# metadata caches live here; keep them private.
-set_mode 700 "$HOME/.aider"
+hand_over
 
 if [ -d /workspace ]; then
     chown "$USER_UID:$USER_GID" /workspace 2>/dev/null || true

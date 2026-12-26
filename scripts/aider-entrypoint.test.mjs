@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import {
+  chmod,
+  chown,
   lstat,
   mkdir,
   mkdtemp,
@@ -66,7 +68,7 @@ test("make_dirs creates the state directories, but nothing through a symlink", a
     const { stderr } = await run(
       [`make_dirs ${STATE_DIRS.map((d) => `"$HOME/${d}"`).join(" ")}`],
       {
-        files: ["passes_through_symlink", "make_dirs"],
+        files: ["in_dir", "make_dirs"],
         env: { HOME: home },
       },
     );
@@ -75,12 +77,102 @@ test("make_dirs creates the state directories, but nothing through a symlink", a
       [],
       "nothing made where the link points",
     );
-    assert.match(stderr, /not creating symlinked path/);
+    assert.match(stderr, /not following the symlinked path/);
     for (const made of STATE_DIRS.filter(
       (d) => d !== ".aider" && !d.startsWith(".aider/"),
     )) {
       assert.ok((await stat(join(home, made))).isDirectory(), made);
     }
+  });
+});
+
+test("make_dirs creates a missing state directory", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    await mkdir(home);
+    await run([`make_dirs "$HOME/.aider"`], {
+      files: ["in_dir", "make_dirs"],
+      env: { HOME: home },
+    });
+    assert.ok((await lstat(join(home, ".aider"))).isDirectory());
+  });
+});
+
+test("set_mode changes the directory it checked, not a symlink swapped in before the change", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const outside = join(dir, "outside");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await mkdir(outside, { recursive: true });
+    await chmod(outside, 0o755);
+    // The runtime user, between the check and the change.
+    const swap = `mv "$HOME/.aider" "$HOME/.aider.real" && ln -s "${outside}" "$HOME/.aider"`;
+    await run(
+      [
+        `chmod() { ${swap}; command chmod "$@"; }`,
+        `set_mode 700 "$HOME/.aider"`,
+      ],
+      { files: ["in_dir", "set_mode"], env: { HOME: home } },
+    );
+    assert.equal(
+      (await stat(outside)).mode & 0o777,
+      0o755,
+      "the link target keeps its mode",
+    );
+    assert.equal((await stat(join(home, ".aider.real"))).mode & 0o777, 0o700);
+  });
+});
+
+test("as root the entrypoint takes over what an earlier run left", async (t) => {
+  if (process.getuid() !== 0) {
+    t.skip("changing ownership needs root");
+    return;
+  }
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const secret = join(home, ".aider", "secret");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await writeFile(secret, "key", { mode: 0o600 });
+    for (const path of [home, join(home, ".aider"), secret])
+      await chown(path, 4242, 4242);
+    const source = (await readFile(ENTRYPOINT, "utf8")).replaceAll(
+      "/workspace",
+      join(dir, "workspace"),
+    );
+    await execFileAsync("sh", ["-c", source, "entrypoint", "true"], {
+      env: {
+        ...process.env,
+        HOME: home,
+        USER_UID: "0",
+        USER_GID: "0",
+        SSL_CERT_FILE: "",
+      },
+    });
+    for (const path of [home, join(home, ".aider"), secret]) {
+      assert.equal((await stat(path)).uid, 0, path);
+    }
+    assert.equal((await stat(join(home, ".aider"))).mode & 0o777, 0o700);
+  });
+});
+
+test("hand_over also hands over the config files Aider reads from the home directory", async (t) => {
+  if (process.getuid() !== 0) {
+    t.skip("changing ownership needs root");
+    return;
+  }
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await writeFile(join(home, ".env"), "OPENAI_API_KEY=key\n", {
+      mode: 0o600,
+    });
+    await run(["hand_over"], {
+      files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+      env: { HOME: home, USER_UID: "4343", USER_GID: "4343" },
+    });
+    const env = await stat(join(home, ".env"));
+    assert.equal(env.uid, 4343);
+    assert.equal(env.mode & 0o777, 0o600, "a private file stays private");
   });
 });
 
@@ -98,7 +190,7 @@ test("own_trees hands over the contents but not what a symlink in them points to
     await writeFile(outside, "not the agent's");
     await symlink(outside, join(state, "link"));
     await run([`own_trees "${state}"`], {
-      files: ["passes_through_symlink", "own_trees"],
+      files: ["in_dir", "own_trees"],
       env: { HOME: home, USER_UID: "4242", USER_GID: "4242" },
     });
     assert.equal((await stat(join(state, "sessions", "secret"))).uid, 4242);
