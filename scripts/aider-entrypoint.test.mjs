@@ -452,6 +452,47 @@ test("hand_over asks chown for the git configuration and the directories that ho
   });
 });
 
+test("hand_over asks chown for nothing behind a symlinked .config", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const outside = join(dir, "outside");
+    const bin = join(dir, "bin");
+    const log = join(dir, "chown.log");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await mkdir(join(outside, "git"), { recursive: true });
+    await writeFile(join(outside, "git", "config"), "[user]\n");
+    await symlink(outside, join(home, ".config"));
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "chown"),
+      `#!/bin/sh\necho "$(pwd -P) $*" >> "${log}"\n`,
+      {
+        mode: 0o755,
+      },
+    );
+    const { stderr } = await run(["hand_over"], {
+      files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+      env: {
+        HOME: home,
+        USER_UID: "4343",
+        USER_GID: "4343",
+        PATH: `${bin}:${process.env.PATH}`,
+      },
+    });
+    const calls = (await readFile(log, "utf8")).trim().split("\n");
+    const realOutside = await realpath(outside);
+    const behind = calls.filter(
+      (call) => call.startsWith(realOutside) || call.includes(".config"),
+    );
+    assert.deepEqual(
+      behind,
+      [],
+      `no chown through the link in:\n${calls.join("\n")}`,
+    );
+    assert.match(stderr, /not following the symlinked path .*\.config/);
+  });
+});
+
 test("hand_over also hands over the git configuration in the home directory", async (t) => {
   if (process.getuid() !== 0) {
     t.skip("changing ownership needs root");
