@@ -261,6 +261,19 @@
           "pattern": "releases\\.warp\\.dev/stable/([A-Za-z0-9._-]+)/tui/"
         }
       }
+    },
+    {
+      "target": "goose",
+      "image_name": "goose",
+      "docker_context": "docker/goose",
+      "dockerfile": "docker/goose/Dockerfile",
+      "version_command": "goose --version",
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "GOOSE_VERSION",
+      "automation": {
+        "enabled": true,
+        "source": { "type": "github_release", "repo": "aaif-goose/goose" }
+      }
     }
   ]
 }
