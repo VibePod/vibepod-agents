@@ -16,9 +16,6 @@ export SHELL=/bin/bash
 # holds the sessions database; ~/.local/state/goose holds logs and history.
 STATE_DIRS="$HOME/.config/goose $HOME/.local/share/goose $HOME/.local/state/goose"
 
-# shellcheck disable=SC2086 # STATE_DIRS is a space-separated list by design.
-mkdir -p "$HOME" $STATE_DIRS "$HOME/.agents/skills" /workspace
-
 # If a proxy CA cert is mounted, append it to the system CA bundle so git, curl
 # and the commands Goose runs trust traffic through the proxy even where they
 # read the OS trust store. The bundle is not writable under rootless podman
@@ -26,8 +23,12 @@ mkdir -p "$HOME" $STATE_DIRS "$HOME/.agents/skills" /workspace
 # clients still trust the proxy via SSL_CERT_FILE, which Goose itself reads.
 setup_proxy_ca() {
     if [ -n "${SSL_CERT_FILE:-}" ] && [ -f "$SSL_CERT_FILE" ] && [ -w /etc/ssl/certs/ca-certificates.crt ]; then
-        if ! grep -qF "$(sed -n '2p' "$SSL_CERT_FILE")" /etc/ssl/certs/ca-certificates.crt 2>/dev/null; then
-            cat "$SSL_CERT_FILE" >> /etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
+        # The marker carries the file's checksum, so a replaced CA file is
+        # appended again and an unchanged one only once.
+        _sum=$(sha256sum "$SSL_CERT_FILE" 2>/dev/null) || return 0
+        _marker="# vibepod proxy CA ${_sum%% *}"
+        if ! grep -qxF "$_marker" /etc/ssl/certs/ca-certificates.crt 2>/dev/null; then
+            { printf '%s\n' "$_marker"; cat "$SSL_CERT_FILE"; } >> /etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
         fi
     fi
 }
@@ -58,6 +59,19 @@ own_paths() {
     done
 }
 
+# A mount an earlier run used as another uid keeps that uid's files, such as a
+# 0600 secrets file the new user cannot read, so hand over the contents too.
+# -P never follows a symlink below the directory and -h changes the link itself.
+own_trees() {
+    for p in "$@"; do
+        if passes_through_symlink "$p"; then
+            echo "vibepod: warning: not changing ownership of symlinked path $p" >&2
+            continue
+        fi
+        chown -R -P -h "$USER_UID:$USER_GID" "$p" 2>/dev/null || true
+    done
+}
+
 set_mode() {
     mode=$1
     shift
@@ -70,7 +84,25 @@ set_mode() {
     done
 }
 
+# As root, mkdir -p creates directories wherever a symlink planted in the
+# persisted mount points, so the state directories are only made below real ones.
+make_dirs() {
+    for p in "$@"; do
+        if passes_through_symlink "$p"; then
+            echo "vibepod: warning: not creating symlinked path $p" >&2
+            continue
+        fi
+        mkdir -p "$p"
+    done
+}
+
+mkdir -p "$HOME" /workspace
+# shellcheck disable=SC2086 # STATE_DIRS is a space-separated list by design.
+make_dirs $STATE_DIRS "$HOME/.agents/skills"
+
 if [ "$USER_UID" -eq 0 ]; then
+    # shellcheck disable=SC2086
+    set_mode 700 $STATE_DIRS
     setup_proxy_ca
     exec "$@"
 fi
@@ -100,7 +132,7 @@ fi
 
 own_paths "$HOME" "$HOME/.config" "$HOME/.local" "$HOME/.local/share" "$HOME/.local/state"
 # shellcheck disable=SC2086
-own_paths $STATE_DIRS
+own_trees $STATE_DIRS
 own_paths "$HOME/.agents" "$HOME/.agents/skills"
 set_mode 755 "$HOME" "$HOME/.agents" "$HOME/.agents/skills"
 # Provider API keys, sign-ins and sessions live here; keep them private.
