@@ -28,7 +28,15 @@ setup_proxy_ca() {
         _sum=$(sha256sum "$SSL_CERT_FILE" 2>/dev/null) || return 0
         _marker="# vibepod proxy CA ${_sum%% *}"
         if ! grep -qxF "$_marker" /etc/ssl/certs/ca-certificates.crt 2>/dev/null; then
-            { printf '%s\n' "$_marker"; cat "$SSL_CERT_FILE"; } >> /etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
+            # Written beside the bundle and moved over it only once complete: a
+            # write that fails, on a full disk for example, leaves the bundle as
+            # it was and without the marker, so the next start tries again.
+            _new=$(mktemp /etc/ssl/certs/ca-certificates.crt.XXXXXX 2>/dev/null) || return 0
+            if { cat /etc/ssl/certs/ca-certificates.crt && printf '%s\n' "$_marker" && cat "$SSL_CERT_FILE"; } > "$_new" 2>/dev/null &&
+                chmod 644 "$_new" && mv -f "$_new" /etc/ssl/certs/ca-certificates.crt; then
+                return 0
+            fi
+            rm -f "$_new"
         fi
     fi
 }
@@ -171,4 +179,9 @@ export LOGNAME="$USER_NAME"
 # gosu unsets HOME and re-derives it from the passwd entry, which is wrong when
 # the uid already existed in the base image. Re-assert it explicitly; `env` does
 # not re-parse the forwarded argv, so quoted prompts and --flags stay intact.
+# Started as another user already (docker run --user), there is no one to
+# switch from, and gosu would fail.
+if [ "$(id -u)" -ne 0 ]; then
+    exec env HOME="$HOME" "$@"
+fi
 exec gosu "$USER_UID:$USER_GID" env HOME="$HOME" "$@"
