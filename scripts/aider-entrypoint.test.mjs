@@ -123,6 +123,67 @@ test("set_mode changes the directory it checked, not a symlink swapped in before
   });
 });
 
+test("in_dir refuses a home that is a symlink, or lies below one", async () => {
+  for (const layout of ["home", "parent"]) {
+    await withDir(async (dir) => {
+      const target = join(dir, "target");
+      await mkdir(join(target, "home"), { recursive: true });
+      await chmod(target, 0o755);
+      await chmod(join(target, "home"), 0o755);
+      let home;
+      if (layout === "home") {
+        home = join(dir, "home");
+        await symlink(target, home);
+      } else {
+        await symlink(target, join(dir, "link"));
+        home = join(dir, "link", "home");
+      }
+      const { stderr } = await run(['set_mode 700 "$HOME"'], {
+        files: ["in_dir", "set_mode"],
+        env: { HOME: home },
+      });
+      const changed = layout === "home" ? target : join(target, "home");
+      assert.equal((await stat(changed)).mode & 0o777, 0o755, layout);
+      assert.match(stderr, /not following the symlinked path/, layout);
+    });
+  }
+});
+
+test("make_dirs warns when it cannot create a directory", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    await mkdir(home);
+    await writeFile(join(home, ".blocker"), "a file in the way");
+    const { stderr } = await run(['make_dirs "$HOME/.blocker/state"'], {
+      files: ["in_dir", "make_dirs"],
+      env: { HOME: home },
+    });
+    assert.match(stderr, /could not create .*\.blocker\/state/);
+  });
+});
+
+test("hand_over keeps a private home private and takes write access from others", async () => {
+  for (const [before, after] of [
+    [0o700, 0o700],
+    [0o777, 0o755],
+  ]) {
+    await withDir(async (dir) => {
+      const home = join(dir, "home");
+      await mkdir(home);
+      await chmod(home, before);
+      await run([`STATE_DIRS="$HOME/.aider"`, "hand_over"], {
+        files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+        env: {
+          HOME: home,
+          USER_UID: String(process.getuid()),
+          USER_GID: String(process.getgid()),
+        },
+      });
+      assert.equal((await stat(home)).mode & 0o777, after, before.toString(8));
+    });
+  }
+});
+
 test("started as a user other than root, the entrypoint runs the command itself", async () => {
   await withDir(async (dir) => {
     const home = join(dir, "home");

@@ -14,11 +14,11 @@ export SHELL=/bin/bash
 # The persisted mount is writable by the runtime user, who could swap a
 # directory in it for a symlink, also while this runs, and so redirect a
 # root-owned chown, chmod or mkdir onto files outside it (for example this
-# entrypoint). in_dir therefore walks from $HOME to the directory one real
-# directory at a time, checks that each one it entered is the one it looked at,
-# and runs the command there on ".", which no later swap can change. With -c it
-# creates missing directories on the way. A symlink on the way skips the
-# command with a warning.
+# entrypoint). in_dir therefore walks from / to the directory, through $HOME
+# too, which can lie in the mount, one real directory at a time, checks that
+# each one it entered is the one it looked at, and runs the command there on
+# ".", which no later swap can change. With -c it creates missing directories
+# on the way. A symlink on the way skips the command with a warning.
 in_dir() {
     _create=
     if [ "$1" = -c ]; then
@@ -27,18 +27,22 @@ in_dir() {
     fi
     _dir=$1
     shift
+    case $HOME in
+        /*) ;;
+        *) return 1 ;;
+    esac
     case $_dir in
-        "$HOME") _rel= ;;
-        "$HOME"/*) _rel=${_dir#"$HOME"/} ;;
+        "$HOME" | "$HOME"/*) ;;
         *) return 1 ;;
     esac
     _rc=0
     (
-        cd "$HOME" || exit 1
+        cd / || exit 1
         set -f
         IFS=/
-        for _part in $_rel; do
+        for _part in ${_dir#/}; do
             [ -n "$_part" ] || continue
+            [ "$_part" != .. ] || exit 1
             if [ -n "$_create" ] && [ ! -e "$_part" ] && [ ! -L "$_part" ]; then
                 mkdir "./$_part" 2>/dev/null || exit 1
             fi
@@ -84,7 +88,8 @@ set_mode() {
 
 make_dirs() {
     for p in "$@"; do
-        in_dir -c "$p" true || true
+        # 2 is a symlink on the way, which in_dir already reported.
+        in_dir -c "$p" true || [ $? -eq 2 ] || echo "vibepod: warning: could not create $p" >&2
     done
 }
 
@@ -97,7 +102,7 @@ hand_over() {
     # and a private mode stays as it is.
     in_dir "$HOME" chown -h "$USER_UID:$USER_GID" ./.env ./.aider.conf.yml \
         ./.aider.model.settings.yml ./.aider.model.metadata.json || true
-    set_mode 755 "$HOME"
+    set_mode u+rwx,go-w "$HOME"
     # The OpenRouter OAuth key (oauth-keys.env), the analytics id and the model
     # metadata caches live here; keep them private.
     set_mode 700 "$HOME/.aider"
