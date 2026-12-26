@@ -114,3 +114,9 @@ services:
     build:
       context: ./docker/warp
       dockerfile: Dockerfile
+
+  goose:
+    image: ${AGENT_NAMESPACE:-vibepod}/goose:${IMAGE_TAG:-latest}
+    build:
+      context: ./docker/goose
+      dockerfile: Dockerfile

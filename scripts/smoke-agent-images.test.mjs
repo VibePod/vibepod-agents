@@ -116,6 +116,26 @@ test("Warp Dockerfile pins a fallback version for direct builds", async () => {
   assert.match(dockerfile, /^ENV WARP_TUI_DISABLE_AUTOUPDATE=1$/m);
 });
 
+test("Goose Dockerfile pins a fallback version for direct builds", async () => {
+  const dockerfile = await readFile(
+    join(repoRoot, "docker/goose/Dockerfile"),
+    "utf8",
+  );
+
+  assert.match(dockerfile, /^ARG GOOSE_VERSION=\d+\.\d+\.\d+$/m);
+  // Automation passes the raw release tag, so the URL must not double the "v".
+  assert.match(dockerfile, /GOOSE_TAG="v\$\{GOOSE_VERSION#v\}"/);
+  assert.match(
+    dockerfile,
+    /github\.com\/aaif-goose\/goose\/releases\/download\/\$\{GOOSE_TAG\}\/goose-\$\{GOOSE_ARCH\}-unknown-linux-gnu\.tar\.gz/,
+  );
+  // Provider API keys must land in secrets.yaml on the persisted mount.
+  assert.match(dockerfile, /^ENV GOOSE_DISABLE_KEYRING=1$/m);
+  // Any config file under /etc/goose would make goose skip its first-run setup.
+  const instructions = dockerfile.replace(/^\s*#.*$/gm, "");
+  assert.doesNotMatch(instructions, /\/etc\/goose/);
+});
+
 test("smoke runner skips cleanly when Docker is unavailable", async () => {
   const tempDir = await mkdtemp(join(tmpdir(), "vibepod-agents-smoke-"));
   try {

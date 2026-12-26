@@ -28,6 +28,7 @@ docker/
   cursor/
   junie/
   warp/
+  goose/
 .github/workflows/
   build.yml
   auto-release.yml
@@ -65,6 +66,7 @@ scripts/
 | `cursor` | `vibepod/cursor` | [script:cursor.com/install](https://cursor.com/install) |
 | `junie` | `vibepod/junie` | [npm:@jetbrains/junie](https://www.npmjs.com/package/@jetbrains/junie) (downloads the matching [github:JetBrains/junie](https://github.com/JetBrains/junie/releases) release zip) |
 | `warp` | `vibepod/warp` | [redirect:app.warp.dev/download/agent-cli/artifact](https://app.warp.dev/download/agent-cli/artifact?os=linux&arch=x86_64) |
+| `goose` | `vibepod/goose` | [github:aaif-goose/goose](https://github.com/aaif-goose/goose/releases/latest) |
 
 Defaults:
 
@@ -177,6 +179,7 @@ git push
   - `devstral` -> `mistralai/mistral-vibe`
   - `agy` -> `google-antigravity/antigravity-cli`
   - `jcode` -> `1jehuang/jcode`
+  - `goose` -> `aaif-goose/goose`
 - Current PyPI tracked containers:
   - `tau` -> `tau-ai`
 - Current install-script tracked containers (version parsed from the vendor installer):
