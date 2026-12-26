@@ -408,6 +408,30 @@ test("hand_over also hands over the git configuration in the home directory", as
   });
 });
 
+test("hand_over hands over the private directories that hold the git configuration", async (t) => {
+  if (process.getuid() !== 0) {
+    t.skip("changing ownership needs root");
+    return;
+  }
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    const dirs = [join(home, ".config"), join(home, ".config", "git")];
+    await mkdir(dirs[1], { recursive: true });
+    await writeFile(join(dirs[1], "config"), "[user]\n", { mode: 0o600 });
+    for (const path of dirs) await chmod(path, 0o700);
+    await run(["hand_over"], {
+      files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+      env: { HOME: home, USER_UID: "4343", USER_GID: "4343" },
+    });
+    for (const path of dirs) {
+      const info = await stat(path);
+      assert.equal(info.uid, 4343, path);
+      assert.equal(info.mode & 0o777, 0o700, `${path} stays private`);
+    }
+  });
+});
+
 test("hand_over does not follow a symlinked .config to someone else's git configuration", async (t) => {
   if (process.getuid() !== 0) {
     t.skip("changing ownership needs root");
@@ -426,7 +450,13 @@ test("hand_over does not follow a symlinked .config to someone else's git config
       files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
       env: { HOME: home, USER_UID: "4343", USER_GID: "4343" },
     });
-    assert.equal((await stat(join(outside, "git", "config"))).uid, 0);
+    for (const path of [
+      outside,
+      join(outside, "git"),
+      join(outside, "git", "config"),
+    ]) {
+      assert.equal((await stat(path)).uid, 0, path);
+    }
   });
 });
 
