@@ -116,6 +116,27 @@ test("Warp Dockerfile pins a fallback version for direct builds", async () => {
   assert.match(dockerfile, /^ENV WARP_TUI_DISABLE_AUTOUPDATE=1$/m);
 });
 
+test("Aider Dockerfile pins a fallback version for direct builds", async () => {
+  const dockerfile = await readFile(
+    join(repoRoot, "docker/aider/Dockerfile"),
+    "utf8",
+  );
+
+  assert.match(dockerfile, /^ARG AIDER_VERSION=\d+\.\d+\.\d+$/m);
+  assert.match(
+    dockerfile,
+    /uv tool install --compile-bytecode "aider-chat==\$\{AIDER_VERSION\}"/,
+  );
+  assert.match(dockerfile, /^ENV AIDER_CHECK_UPDATE=false \\$/m);
+  assert.match(dockerfile, /^ {4}AIDER_ANALYTICS=false$/m);
+  // Without an identity Aider writes a placeholder into the workspace repo.
+  assert.match(dockerfile, /git config --system user\.name "VibePod"/);
+  assert.match(
+    dockerfile,
+    /git config --system user\.email "vibepod@users\.noreply\.github\.com"/,
+  );
+});
+
 test("smoke runner skips cleanly when Docker is unavailable", async () => {
   const tempDir = await mkdtemp(join(tmpdir(), "vibepod-agents-smoke-"));
   try {

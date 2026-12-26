@@ -261,6 +261,19 @@
           "pattern": "releases\\.warp\\.dev/stable/([A-Za-z0-9._-]+)/tui/"
         }
       }
+    },
+    {
+      "target": "aider",
+      "image_name": "aider",
+      "docker_context": "docker/aider",
+      "dockerfile": "docker/aider/Dockerfile",
+      "version_command": "aider --version",
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "AIDER_VERSION",
+      "automation": {
+        "enabled": true,
+        "source": { "type": "pypi", "package": "aider-chat" }
+      }
     }
   ]
 }

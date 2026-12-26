@@ -114,3 +114,9 @@ services:
     build:
       context: ./docker/warp
       dockerfile: Dockerfile
+
+  aider:
+    image: ${AGENT_NAMESPACE:-vibepod}/aider:${IMAGE_TAG:-latest}
+    build:
+      context: ./docker/aider
+      dockerfile: Dockerfile
