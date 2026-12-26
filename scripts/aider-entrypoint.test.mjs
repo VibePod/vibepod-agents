@@ -8,6 +8,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rm,
   stat,
   symlink,
@@ -97,6 +98,38 @@ test("make_dirs creates a missing state directory", async () => {
     assert.ok((await lstat(join(home, ".aider"))).isDirectory());
   });
 });
+
+for (const [point, override] of [
+  // after the symlink check, before the identity is read
+  ["stat", 'stat() { [ "${4-}" = ./sub ] && swap; command stat "$@"; }'],
+  // after the identity is read, before the walk enters the directory
+  ["cd", 'cd() { [ "$1" = ./sub ] && swap; command cd "$@"; }'],
+]) {
+  test(`in_dir refuses a symlink swapped in just before it runs ${point}`, async () => {
+    await withDir(async (dir) => {
+      const home = join(dir, "home");
+      const outside = join(dir, "outside");
+      await mkdir(join(home, "sub"), { recursive: true });
+      await mkdir(outside, { recursive: true });
+      await chmod(outside, 0o755);
+      const swap = `swap() { [ -e "$HOME/sub.real" ] || { mv "$HOME/sub" "$HOME/sub.real" && ln -s "${outside}" "$HOME/sub"; }; }`;
+      const { stderr } = await run(
+        [swap, override, `set_mode 700 "$HOME/sub"`],
+        { files: ["in_dir", "set_mode"], env: { HOME: home } },
+      );
+      assert.ok(
+        (await lstat(join(home, "sub"))).isSymbolicLink(),
+        "the swap happened",
+      );
+      assert.equal(
+        (await stat(outside)).mode & 0o777,
+        0o755,
+        "the link target keeps its mode",
+      );
+      assert.match(stderr, /not following the symlinked path/);
+    });
+  });
+}
 
 test("set_mode changes the directory it checked, not a symlink swapped in before the change", async () => {
   await withDir(async (dir) => {
@@ -377,6 +410,45 @@ test("hand_over also hands over the config files Aider reads from the home direc
     const env = await stat(join(home, ".env"));
     assert.equal(env.uid, 4343);
     assert.equal(env.mode & 0o777, 0o600, "a private file stays private");
+  });
+});
+
+// The ownership tests below need root; this one records what hand_over asks
+// chown to do, so the git configuration is covered without root too.
+test("hand_over asks chown for the git configuration and the directories that hold it", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const bin = join(dir, "bin");
+    const log = join(dir, "chown.log");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await mkdir(join(home, ".config", "git"), { recursive: true });
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "chown"),
+      `#!/bin/sh\necho "$(pwd -P) $*" >> "${log}"\n`,
+      {
+        mode: 0o755,
+      },
+    );
+    await run(["hand_over"], {
+      files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+      env: {
+        HOME: home,
+        USER_UID: "4343",
+        USER_GID: "4343",
+        PATH: `${bin}:${process.env.PATH}`,
+      },
+    });
+    const calls = (await readFile(log, "utf8")).trim().split("\n");
+    const real = await realpath(home);
+    for (const call of [
+      `${real} -h 4343:4343 ./.gitconfig`,
+      `${real}/.config -h 4343:4343 .`,
+      `${real}/.config/git -h 4343:4343 .`,
+      `${real}/.config/git -h 4343:4343 ./config`,
+    ]) {
+      assert.ok(calls.includes(call), `${call} in:\n${calls.join("\n")}`);
+    }
   });
 });
 
