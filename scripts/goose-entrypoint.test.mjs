@@ -361,13 +361,15 @@ test("the entrypoint stops when its home would be created through a symlink", as
   });
 });
 
-// Starts the whole entrypoint as root for uid 4242, which has no passwd entry,
-// with useradd and groupadd failing and gosu running the command unchanged.
+// Starts the whole entrypoint as root for uid and gid 4242, which getent does
+// not find whatever the host has, with useradd and groupadd failing and gosu
+// running the command unchanged.
 async function startAsRoot(dir, command) {
   const bin = join(dir, "bin");
   await mkdir(bin);
   const stubs = {
     id: '[ "$1" = -u ] && { echo 0; exit 0; }; exec /usr/bin/id "$@"',
+    getent: '[ "$2" = 4242 ] && exit 2; exec /usr/bin/getent "$@"',
     gosu: 'shift; exec "$@"',
     groupadd: "exit 1",
     useradd: "exit 1",
