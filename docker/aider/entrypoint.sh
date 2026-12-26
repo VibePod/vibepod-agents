@@ -108,7 +108,12 @@ hand_over() {
     set_mode 700 "$HOME/.aider"
 }
 
-mkdir -p "$HOME" /workspace
+# $HOME can lie in the mount too, so it is created through the same checks.
+if ! in_dir -c "$HOME" true; then
+    echo "vibepod: error: cannot create the home directory $HOME" >&2
+    exit 1
+fi
+mkdir -p /workspace
 make_dirs "$HOME/.aider"
 
 if [ "$USER_UID" -eq 0 ]; then
