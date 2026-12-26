@@ -219,6 +219,77 @@ test("setup_proxy_ca appends a replaced CA file again, and an unchanged one once
   });
 });
 
+test("setup_proxy_ca leaves the bundle as it was when the CA cannot be written, and tries again", async () => {
+  await withDir(async (dir) => {
+    const certFile = join(dir, "mitmproxy-ca-cert.pem");
+    const bundle = join(dir, "ca-certificates.crt");
+    await writeFile(bundle, "existing bundle contents\n");
+    await writeFile(certFile, CERT);
+    // The disk fills up after the first line of the certificate.
+    await run(
+      [
+        'cat() { if [ "$1" = "$SSL_CERT_FILE" ]; then echo "-----BEGIN CERTIFICATE-----"; return 1; fi; command cat "$@"; }',
+        "setup_proxy_ca",
+      ],
+      { files: ["setup_proxy_ca"], env: { SSL_CERT_FILE: certFile }, bundle },
+    );
+    assert.equal(await readFile(bundle, "utf8"), "existing bundle contents\n");
+    assert.deepEqual(await readdir(dir), [
+      "ca-certificates.crt",
+      "mitmproxy-ca-cert.pem",
+    ]);
+    await run(["setup_proxy_ca"], {
+      files: ["setup_proxy_ca"],
+      env: { SSL_CERT_FILE: certFile },
+      bundle,
+    });
+    const written = await readFile(bundle, "utf8");
+    assert.ok(written.startsWith("existing bundle contents\n"));
+    assert.ok(
+      written.endsWith(CERT),
+      "the next start appends the whole certificate",
+    );
+    assert.equal((await stat(bundle)).mode & 0o777, 0o644);
+  });
+});
+
+test("started as a user other than root, the entrypoint runs the command itself", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const bin = join(dir, "bin");
+    await mkdir(bin);
+    // `docker run --user 1000:1000`: gosu cannot switch users from there.
+    const stubs = {
+      id: '[ "$1" = -u ] && { echo 1000; exit 0; }; exec /usr/bin/id "$@"',
+      gosu: "echo \"error: failed switching to '$1': operation not permitted\" >&2; exit 1",
+      groupadd: "exit 1",
+      useradd: "exit 1",
+    };
+    for (const [name, body] of Object.entries(stubs)) {
+      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    const source = (await readFile(ENTRYPOINT, "utf8")).replaceAll(
+      "/workspace",
+      join(dir, "workspace"),
+    );
+    const { stdout } = await execFileAsync(
+      "sh",
+      ["-c", source, "entrypoint", "sh", "-c", 'echo "$HOME"'],
+      {
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          HOME: home,
+          USER_UID: "",
+          USER_GID: "",
+          SSL_CERT_FILE: "",
+        },
+      },
+    );
+    assert.equal(stdout, `${home}\n`);
+  });
+});
+
 test("setup_proxy_ca appends a CA file whose second line is empty", async () => {
   await withDir(async (dir) => {
     const certFile = join(dir, "mitmproxy-ca-cert.pem");
