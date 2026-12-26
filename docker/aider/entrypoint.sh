@@ -102,6 +102,9 @@ hand_over() {
     # and a private mode stays as it is.
     in_dir "$HOME" chown -h "$USER_UID:$USER_GID" ./.env ./.aider.conf.yml \
         ./.aider.model.settings.yml ./.aider.model.metadata.json || true
+    # The git identity Aider commits with, which wins over the image's fallback.
+    in_dir "$HOME" chown -h "$USER_UID:$USER_GID" ./.gitconfig || true
+    in_dir "$HOME/.config/git" chown -h "$USER_UID:$USER_GID" ./config || true
     set_mode u+rwx,go-w "$HOME"
     # The OpenRouter OAuth key (oauth-keys.env), the analytics id and the model
     # metadata caches live here; keep them private.

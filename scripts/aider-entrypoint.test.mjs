@@ -380,6 +380,56 @@ test("hand_over also hands over the config files Aider reads from the home direc
   });
 });
 
+test("hand_over also hands over the git configuration in the home directory", async (t) => {
+  if (process.getuid() !== 0) {
+    t.skip("changing ownership needs root");
+    return;
+  }
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await mkdir(join(home, ".config", "git"), { recursive: true });
+    const files = [
+      join(home, ".gitconfig"),
+      join(home, ".config", "git", "config"),
+    ];
+    for (const file of files) {
+      await writeFile(file, "[user]\n\tname = Someone\n", { mode: 0o600 });
+    }
+    await run(["hand_over"], {
+      files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+      env: { HOME: home, USER_UID: "4343", USER_GID: "4343" },
+    });
+    for (const file of files) {
+      const info = await stat(file);
+      assert.equal(info.uid, 4343, file);
+      assert.equal(info.mode & 0o777, 0o600, `${file} stays private`);
+    }
+  });
+});
+
+test("hand_over does not follow a symlinked .config to someone else's git configuration", async (t) => {
+  if (process.getuid() !== 0) {
+    t.skip("changing ownership needs root");
+    return;
+  }
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const outside = join(dir, "outside");
+    await mkdir(join(home, ".aider"), { recursive: true });
+    await mkdir(join(outside, "git"), { recursive: true });
+    await writeFile(join(outside, "git", "config"), "[user]\n", {
+      mode: 0o600,
+    });
+    await symlink(outside, join(home, ".config"));
+    await run(["hand_over"], {
+      files: ["in_dir", "own_paths", "own_trees", "set_mode", "hand_over"],
+      env: { HOME: home, USER_UID: "4343", USER_GID: "4343" },
+    });
+    assert.equal((await stat(join(outside, "git", "config"))).uid, 0);
+  });
+});
+
 test("own_trees hands over the contents but not what a symlink in them points to", async (t) => {
   if (process.getuid() !== 0) {
     t.skip("changing ownership needs root");

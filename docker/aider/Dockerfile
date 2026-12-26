@@ -37,7 +37,8 @@ ENV AIDER_CHECK_UPDATE=false \
 # "Your Name <you@example.com>" into the repository's own .git/config, which
 # lives in the mounted workspace and would outlast the container. A
 # system-level identity is the lowest-precedence fallback: one set in the
-# repository or in ~/.gitconfig on the persisted mount still wins.
+# repository or in ~/.gitconfig (or ~/.config/git/config) on the persisted
+# mount still wins, and the entrypoint hands those over to the runtime user.
 RUN git config --system user.name "VibePod" \
     && git config --system user.email "vibepod@users.noreply.github.com"
 
