@@ -183,6 +183,7 @@ git push
   - `cursor` -> `https://cursor.com/install`
 - Current redirect tracked containers (version parsed from the redirect target of the vendor download endpoint):
   - `warp` -> `https://app.warp.dev/download/agent-cli/artifact`
+- Targets with `version_build_arg` in `agents.json` get the detected upstream version as that build argument, so the published image contains exactly the version recorded in the wiki. The Dockerfile's `ARG` default is only used for direct builds such as `docker compose build`; every npm-tracked target must have one (`scripts/smoke-agent-images.test.mjs` checks this).
 - If you publish manually for Dockerfile/image-only changes, update `tracked.agent_version`, `tracked.image_tag`, and `release_history` in the wiki catalog so automation stays in sync.
 - After manual state changes, re-run bootstrap to regenerate the tracking page (in wiki clone):
 

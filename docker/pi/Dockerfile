@@ -7,7 +7,8 @@ RUN apt-get update && apt-get install -y \
     gosu \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+ARG PI_VERSION=1.12.0
+RUN npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
 
 ENV HOME=/config
 ENV PI_SKIP_VERSION_CHECK=1

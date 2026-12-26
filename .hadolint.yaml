@@ -1,5 +1,7 @@
-# Agent images intentionally track the latest CLI releases — version pinning
-# of apt/apk/npm packages defeats the purpose of these containers.
+# Agent images intentionally track the latest CLI releases. The automation
+# passes each detected CLI version in through the target's version_build_arg,
+# so the CLI itself is pinned per build; apt/apk/npm helper packages stay
+# unpinned on purpose.
 ignored:
   - DL3008 # pin apt versions
   - DL3015 # --no-install-recommends

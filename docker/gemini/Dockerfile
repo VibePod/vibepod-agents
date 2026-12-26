@@ -4,7 +4,8 @@ FROM node:22-alpine
 RUN apk add --no-cache git su-exec
 
 # Install the Gemini CLI
-RUN npm install -g @google/gemini-cli
+ARG GEMINI_VERSION=0.74.1
+RUN npm install -g "@google/gemini-cli@${GEMINI_VERSION}"
 
 # Set up workspace and home directory
 RUN mkdir -p /workspace /home/gemini

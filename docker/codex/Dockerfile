@@ -8,7 +8,8 @@ RUN apt-get update && apt-get install -y \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @openai/codex
+ARG CODEX_VERSION=0.180.0
+RUN npm install -g "@openai/codex@${CODEX_VERSION}"
 
 RUN mkdir -p /codex /workspace
 

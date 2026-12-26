@@ -20,6 +20,7 @@
       "dockerfile": "docker/gemini/Dockerfile",
       "version_command": "export HOME=/tmp/gemini-home; mkdir -p \"$HOME/.gemini\"; NODE_NO_WARNINGS=1 node /usr/local/bin/gemini --version",
       "platforms": ["linux/amd64"],
+      "version_build_arg": "GEMINI_VERSION",
       "automation": {
         "enabled": true,
         "source": { "type": "npm", "package": "@google/gemini-cli" }
@@ -32,6 +33,7 @@
       "dockerfile": "docker/opencode/Dockerfile",
       "version_command": "opencode --version",
       "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "OPENCODE_VERSION",
       "automation": {
         "enabled": true,
         "source": { "type": "npm", "package": "opencode-ai" }
@@ -56,6 +58,7 @@
       "dockerfile": "docker/auggie/Dockerfile",
       "version_command": "auggie --version",
       "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "AUGGIE_VERSION",
       "automation": {
         "enabled": true,
         "source": { "type": "npm", "package": "@augmentcode/auggie" }
@@ -68,6 +71,7 @@
       "dockerfile": "docker/copilot/Dockerfile",
       "version_command": "copilot --version",
       "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "COPILOT_VERSION",
       "automation": {
         "enabled": true,
         "source": { "type": "npm", "package": "@github/copilot" }
@@ -80,6 +84,7 @@
       "dockerfile": "docker/codex/Dockerfile",
       "version_command": "codex --version",
       "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "CODEX_VERSION",
       "automation": {
         "enabled": true,
         "source": { "type": "npm", "package": "@openai/codex" }
@@ -92,6 +97,7 @@
       "dockerfile": "docker/pi/Dockerfile",
       "version_command": "pi --version",
       "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "PI_VERSION",
       "automation": {
         "enabled": true,
         "source": {

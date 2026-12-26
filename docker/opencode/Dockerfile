@@ -8,7 +8,8 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install OpenCode CLI
-RUN npm install -g opencode-ai
+ARG OPENCODE_VERSION=1.19.6
+RUN npm install -g "opencode-ai@${OPENCODE_VERSION}"
 
 # Create directories for config and workspace
 RUN mkdir -p /opencode /workspace
