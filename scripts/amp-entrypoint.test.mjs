@@ -103,6 +103,38 @@ test("make_dirs creates a missing state directory", async () => {
   });
 });
 
+for (const [point, override] of [
+  // after the symlink check, before the identity is read
+  ["stat", 'stat() { [ "${4-}" = ./sub ] && swap; command stat "$@"; }'],
+  // after the identity is read, before the walk enters the directory
+  ["cd", 'cd() { [ "$1" = ./sub ] && swap; command cd "$@"; }'],
+]) {
+  test(`in_dir refuses a symlink swapped in just before it runs ${point}`, async () => {
+    await withDir(async (dir) => {
+      const home = join(dir, "home");
+      const outside = join(dir, "outside");
+      await mkdir(join(home, "sub"), { recursive: true });
+      await mkdir(outside, { recursive: true });
+      await chmod(outside, 0o755);
+      const swap = `swap() { [ -e "$HOME/sub.real" ] || { mv "$HOME/sub" "$HOME/sub.real" && ln -s "${outside}" "$HOME/sub"; }; }`;
+      const { stderr } = await run(
+        [swap, override, `set_mode 700 "$HOME/sub"`],
+        { files: ["in_dir", "set_mode"], env: { HOME: home } },
+      );
+      assert.ok(
+        (await lstat(join(home, "sub"))).isSymbolicLink(),
+        "the swap happened",
+      );
+      assert.equal(
+        (await stat(outside)).mode & 0o777,
+        0o755,
+        "the link target keeps its mode",
+      );
+      assert.match(stderr, /not following the symlinked path/);
+    });
+  });
+}
+
 test("set_mode changes the directory it checked, not a symlink swapped in before the change", async () => {
   await withDir(async (dir) => {
     const home = join(dir, "home");
