@@ -136,7 +136,12 @@ hand_over() {
     set_mode 700 $STATE_DIRS
 }
 
-mkdir -p "$HOME" /workspace
+# $HOME can lie in the mount too, so it is created through the same checks.
+if ! in_dir -c "$HOME" true; then
+    echo "vibepod: error: cannot create the home directory $HOME" >&2
+    exit 1
+fi
+mkdir -p /workspace
 # shellcheck disable=SC2086 # STATE_DIRS is a space-separated list by design.
 make_dirs $STATE_DIRS "$HOME/.agents/skills"
 

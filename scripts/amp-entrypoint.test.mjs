@@ -314,6 +314,53 @@ test("setup_proxy_ca leaves the bundle as it was when the CA cannot be written, 
   });
 });
 
+test("the entrypoint stops when its home would be created through a symlink", async () => {
+  await withDir(async (dir) => {
+    const target = join(dir, "target");
+    await mkdir(target);
+    await symlink(target, join(dir, "link"));
+    const bin = join(dir, "bin");
+    await mkdir(bin);
+    const stubs = {
+      id: '[ "$1" = -u ] && { echo 1000; exit 0; }; exec /usr/bin/id "$@"',
+      gosu: "exit 1",
+      groupadd: "exit 1",
+      useradd: "exit 1",
+    };
+    for (const [name, body] of Object.entries(stubs)) {
+      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    const source = (await readFile(ENTRYPOINT, "utf8")).replaceAll(
+      "/workspace",
+      join(dir, "workspace"),
+    );
+    const failed = await execFileAsync(
+      "sh",
+      ["-c", source, "entrypoint", "true"],
+      {
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          HOME: join(dir, "link", "newdir"),
+          USER_UID: "",
+          USER_GID: "",
+          SSL_CERT_FILE: "",
+        },
+      },
+    ).then(
+      () => null,
+      (error) => error,
+    );
+    assert.ok(failed, "the entrypoint fails");
+    assert.match(failed.stderr, /cannot create the home directory/);
+    assert.deepEqual(
+      await readdir(target),
+      [],
+      "nothing is created behind the link",
+    );
+  });
+});
+
 test("started as a user other than root, the entrypoint runs the command itself", async () => {
   await withDir(async (dir) => {
     const home = join(dir, "home");
