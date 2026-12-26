@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import {
+  chmod,
+  chown,
   lstat,
   mkdir,
   mkdtemp,
@@ -71,7 +73,7 @@ test("make_dirs creates the state directories, but nothing through a symlink", a
     const { stderr } = await run(
       [`make_dirs ${STATE_DIRS.map((d) => `"$HOME/${d}"`).join(" ")}`],
       {
-        files: ["passes_through_symlink", "make_dirs"],
+        files: ["in_dir", "make_dirs"],
         env: { HOME: home },
       },
     );
@@ -80,12 +82,84 @@ test("make_dirs creates the state directories, but nothing through a symlink", a
       [],
       "nothing made where the link points",
     );
-    assert.match(stderr, /not creating symlinked path/);
+    assert.match(stderr, /not following the symlinked path/);
     for (const made of STATE_DIRS.filter(
       (d) => d !== ".config" && !d.startsWith(".config/"),
     )) {
       assert.ok((await stat(join(home, made))).isDirectory(), made);
     }
+  });
+});
+
+test("make_dirs creates a missing state directory", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    await mkdir(home);
+    await run([`make_dirs "$HOME/.config/amp"`], {
+      files: ["in_dir", "make_dirs"],
+      env: { HOME: home },
+    });
+    assert.ok((await lstat(join(home, ".config/amp"))).isDirectory());
+  });
+});
+
+test("set_mode changes the directory it checked, not a symlink swapped in before the change", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const outside = join(dir, "outside");
+    await mkdir(join(home, ".config/amp"), { recursive: true });
+    await mkdir(join(outside, "amp"), { recursive: true });
+    await chmod(join(outside, "amp"), 0o755);
+    // The runtime user, between the check and the change.
+    const swap = `mv "$HOME/.config" "$HOME/.config.real" && ln -s "${outside}" "$HOME/.config"`;
+    await run(
+      [
+        `chmod() { ${swap}; command chmod "$@"; }`,
+        `set_mode 700 "$HOME/.config/amp"`,
+      ],
+      { files: ["in_dir", "set_mode"], env: { HOME: home } },
+    );
+    assert.equal(
+      (await stat(join(outside, "amp"))).mode & 0o777,
+      0o755,
+      "the link target keeps its mode",
+    );
+    assert.equal(
+      (await stat(join(home, ".config.real", "amp"))).mode & 0o777,
+      0o700,
+    );
+  });
+});
+
+test("as root the entrypoint takes over what an earlier run left", async (t) => {
+  if (process.getuid() !== 0) {
+    t.skip("changing ownership needs root");
+    return;
+  }
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const secret = join(home, ".config/amp", "secret");
+    await mkdir(join(home, ".config/amp"), { recursive: true });
+    await writeFile(secret, "key", { mode: 0o600 });
+    for (const path of [home, join(home, ".config/amp"), secret])
+      await chown(path, 4242, 4242);
+    const source = (await readFile(ENTRYPOINT, "utf8")).replaceAll(
+      "/workspace",
+      join(dir, "workspace"),
+    );
+    await execFileAsync("sh", ["-c", source, "entrypoint", "true"], {
+      env: {
+        ...process.env,
+        HOME: home,
+        USER_UID: "0",
+        USER_GID: "0",
+        SSL_CERT_FILE: "",
+      },
+    });
+    for (const path of [home, join(home, ".config/amp"), secret]) {
+      assert.equal((await stat(path)).uid, 0, path);
+    }
+    assert.equal((await stat(join(home, ".config/amp"))).mode & 0o777, 0o700);
   });
 });
 
@@ -103,7 +177,7 @@ test("own_trees hands over the contents but not what a symlink in them points to
     await writeFile(outside, "not the agent's");
     await symlink(outside, join(state, "link"));
     await run([`own_trees "${state}"`], {
-      files: ["passes_through_symlink", "own_trees"],
+      files: ["in_dir", "own_trees"],
       env: { HOME: home, USER_UID: "4242", USER_GID: "4242" },
     });
     assert.equal((await stat(join(state, "sessions", "secret"))).uid, 4242);
