@@ -11,8 +11,6 @@ HOME=${HOME:-/config}
 export HOME
 export SHELL=/bin/bash
 
-mkdir -p "$HOME" "$HOME/.aider" /workspace
-
 # The persisted mount is writable by the runtime user, so a planted symlink
 # could redirect root-owned chown/chmod onto files outside it (for example this
 # entrypoint). Refuse any path that is, or passes through, a symlink below $HOME.
@@ -39,6 +37,19 @@ own_paths() {
     done
 }
 
+# A mount an earlier run used as another uid keeps that uid's files, such as a
+# 0600 secrets file the new user cannot read, so hand over the contents too.
+# -P never follows a symlink below the directory and -h changes the link itself.
+own_trees() {
+    for p in "$@"; do
+        if passes_through_symlink "$p"; then
+            echo "vibepod: warning: not changing ownership of symlinked path $p" >&2
+            continue
+        fi
+        chown -R -P -h "$USER_UID:$USER_GID" "$p" 2>/dev/null || true
+    done
+}
+
 set_mode() {
     mode=$1
     shift
@@ -51,7 +62,23 @@ set_mode() {
     done
 }
 
+# As root, mkdir -p creates directories wherever a symlink planted in the
+# persisted mount points, so the state directories are only made below real ones.
+make_dirs() {
+    for p in "$@"; do
+        if passes_through_symlink "$p"; then
+            echo "vibepod: warning: not creating symlinked path $p" >&2
+            continue
+        fi
+        mkdir -p "$p"
+    done
+}
+
+mkdir -p "$HOME" /workspace
+make_dirs "$HOME/.aider"
+
 if [ "$USER_UID" -eq 0 ]; then
+    set_mode 700 "$HOME/.aider"
     exec "$@"
 fi
 
@@ -78,7 +105,8 @@ else
     USER_NAME=$(getent passwd "$USER_UID" | cut -d: -f1)
 fi
 
-own_paths "$HOME" "$HOME/.aider"
+own_paths "$HOME"
+own_trees "$HOME/.aider"
 set_mode 755 "$HOME"
 # The OpenRouter OAuth key (oauth-keys.env), the analytics id and the model
 # metadata caches live here; keep them private.
