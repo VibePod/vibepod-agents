@@ -8,7 +8,8 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install auggie CLI
-RUN npm install -g @augmentcode/auggie
+ARG AUGGIE_VERSION=1.3.1
+RUN npm install -g "@augmentcode/auggie@${AUGGIE_VERSION}"
 
 # Create directories for config and workspace
 RUN mkdir -p /auggie /workspace

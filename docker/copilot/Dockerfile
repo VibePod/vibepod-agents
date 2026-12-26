@@ -6,7 +6,8 @@ RUN apt-get update && apt-get install -y \
     bash \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @github/copilot
+ARG COPILOT_VERSION=1.0.129
+RUN npm install -g "@github/copilot@${COPILOT_VERSION}"
 
 RUN mkdir -p /copilot /workspace
 

@@ -38,6 +38,44 @@ test("agent catalog lists every compose image target", async () => {
   assert.deepEqual(await readCatalogTargets(), await readComposeServices());
 });
 
+test("npm-tracked images install the version passed in as their build arg", async () => {
+  const catalog = JSON.parse(
+    await readFile(join(repoRoot, "agents.json"), "utf8"),
+  );
+  const npmAgents = (catalog.agents || []).filter(
+    (agent) => agent.automation?.source?.type === "npm",
+  );
+  assert.ok(npmAgents.length > 0);
+
+  for (const agent of npmAgents) {
+    const arg = agent.version_build_arg;
+    assert.ok(arg, `${agent.target} has no version_build_arg`);
+    const dockerfile = await readFile(join(repoRoot, agent.dockerfile), "utf8");
+    assert.match(
+      dockerfile,
+      new RegExp(`^ARG ${arg}=\\S+$`, "m"),
+      `${agent.target} declares no default for ${arg}`,
+    );
+    assert.ok(
+      dockerfile.includes(`\${${arg}`),
+      `${agent.target} never uses ${arg}`,
+    );
+
+    // Where the CLI comes straight from npm, the install names the version.
+    const pkg = agent.automation.source.package;
+    const installs = dockerfile
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#"))
+      .filter((line) => line.includes("npm install -g") && line.includes(pkg));
+    for (const line of installs) {
+      assert.ok(
+        line.includes(`"${pkg}@\${${arg}}"`),
+        `${agent.target} installs ${pkg} without its version: ${line.trim()}`,
+      );
+    }
+  }
+});
+
 test("Tau Dockerfile pins a fallback version for direct builds", async () => {
   const dockerfile = await readFile(
     join(repoRoot, "docker/tau/Dockerfile"),
