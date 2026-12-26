@@ -261,6 +261,19 @@
           "pattern": "releases\\.warp\\.dev/stable/([A-Za-z0-9._-]+)/tui/"
         }
       }
+    },
+    {
+      "target": "amp",
+      "image_name": "amp",
+      "docker_context": "docker/amp",
+      "dockerfile": "docker/amp/Dockerfile",
+      "version_command": "amp --version",
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "version_build_arg": "AMP_VERSION",
+      "automation": {
+        "enabled": true,
+        "source": { "type": "npm", "package": "@ampcode/cli" }
+      }
     }
   ]
 }
