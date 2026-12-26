@@ -31,7 +31,7 @@ export function nextImageTag(previousTag, isoTimestamp) {
   return `${prefix}.1`;
 }
 
-function markdownTable(headers, rows) {
+export function markdownTable(headers, rows) {
   const escapedHeaders = headers.map((header) => header.replace(/\|/g, "\\|"));
   const headerLine = `| ${escapedHeaders.join(" | ")} |`;
   const separatorLine = `| ${headers.map(() => "---").join(" | ")} |`;
@@ -43,9 +43,9 @@ function markdownTable(headers, rows) {
   return [headerLine, separatorLine, ...rowLines].join("\n");
 }
 
-function dockerRepoFor(agent) {
+export function dockerRepoFor(agent, namespace = "vibepod") {
   const imageName = agent?.image_name || agent?.target || "";
-  return `vibepod/${imageName}`;
+  return `${namespace}/${imageName}`;
 }
 
 function dockerRepoLink(agent) {
@@ -53,15 +53,15 @@ function dockerRepoLink(agent) {
   return `[${repo}](https://hub.docker.com/r/${repo})`;
 }
 
-function dockerTagLink(agent, tag) {
+export function dockerTagLink(agent, tag, namespace = "vibepod") {
   if (!tag) {
     return "";
   }
-  const repo = dockerRepoFor(agent);
+  const repo = dockerRepoFor(agent, namespace);
   return `[${tag}](https://hub.docker.com/r/${repo}/tags?name=${encodeURIComponent(tag)})`;
 }
 
-function sourceLabel(agent) {
+export function sourceLabel(agent) {
   const source = agent?.automation?.source || {};
   if (source.type === "npm") {
     const pkg = source.package || "";
@@ -227,4 +227,23 @@ export function parseArgs(argv) {
     index += 1;
   }
   return args;
+}
+
+// Narrows agents to a comma-separated --targets value. Unknown names fail so a
+// typo cannot turn a manual run into a silent no-op.
+export function selectTargets(agents, targetsArg) {
+  const requested = (targetsArg || "")
+    .split(",")
+    .map((target) => target.trim())
+    .filter(Boolean);
+  if (requested.length === 0) return agents;
+
+  const known = new Set(agents.map((agent) => agent.target));
+  const unknown = requested.filter((target) => !known.has(target));
+  if (unknown.length > 0) {
+    throw new Error(`Unknown targets: ${unknown.join(", ")}`);
+  }
+
+  const wanted = new Set(requested);
+  return agents.filter((agent) => wanted.has(agent.target));
 }

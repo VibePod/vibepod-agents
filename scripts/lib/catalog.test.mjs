@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { renderVersionsMarkdown } from "./catalog.mjs";
+import { renderVersionsMarkdown, selectTargets } from "./catalog.mjs";
 
 const generatedAt = "2026-03-25T00:00:00Z";
 
@@ -66,5 +66,24 @@ test("renderVersionsMarkdown links npm, pypi and github sources", () => {
   assert.match(
     markdown,
     /\[github:google-antigravity\/antigravity-cli\]\(https:\/\/github\.com\/google-antigravity\/antigravity-cli\/releases\/latest\)/,
+  );
+});
+
+test("selectTargets keeps the requested targets and rejects unknown ones", () => {
+  const agents = [
+    { target: "claude" },
+    { target: "codex" },
+    { target: "warp" },
+  ];
+
+  assert.equal(selectTargets(agents, undefined), agents);
+  assert.equal(selectTargets(agents, " , "), agents);
+  assert.deepEqual(selectTargets(agents, "warp, claude"), [
+    { target: "claude" },
+    { target: "warp" },
+  ]);
+  assert.throws(
+    () => selectTargets(agents, "claude,claud,codx"),
+    /Unknown targets: claud, codx/,
   );
 });
