@@ -138,8 +138,12 @@ GROUP_NAME=${GROUP_NAME:-aider}
 # ~/.aider.conf.yml and ~/.env from the home directory, and gosu clears HOME
 # and re-sets it from this passwd entry.
 if ! getent passwd "$USER_UID" >/dev/null 2>&1; then
-    useradd -u "$USER_UID" -g "$GROUP_NAME" -d "$HOME" -s /bin/sh aider 2>/dev/null || true
-    USER_NAME="aider"
+    if useradd -u "$USER_UID" -g "$GROUP_NAME" -d "$HOME" -s /bin/sh aider 2>/dev/null; then
+        USER_NAME="aider"
+    else
+        echo "vibepod: warning: could not create a passwd entry for uid $USER_UID" >&2
+        USER_NAME="$USER_UID"
+    fi
 else
     USER_NAME=$(getent passwd "$USER_UID" | cut -d: -f1)
 fi
@@ -148,7 +152,7 @@ hand_over
 
 if [ -d /workspace ]; then
     chown "$USER_UID:$USER_GID" /workspace 2>/dev/null || true
-    chmod 755 /workspace 2>/dev/null || true
+    chmod u+rwx,go-w /workspace 2>/dev/null || true
 fi
 
 export USER="$USER_NAME"
