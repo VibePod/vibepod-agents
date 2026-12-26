@@ -84,6 +84,20 @@ test("generateReleasesSection skips next and latest pseudo-tags", () => {
   assert.equal(section, "## Releases\n\nNo releases recorded yet.\n");
 });
 
+test("generateReleasesSection skips malformed release entries", () => {
+  const section = generateReleasesSection({
+    ...AGENT,
+    release_history: [
+      null,
+      "2026.04.1",
+      release("2026.01.1", "1.0.0", "2026-01-10T00:00:00Z"),
+    ],
+  });
+
+  assert.match(section, /2026\.01\.1/);
+  assert.doesNotMatch(section, /2026\.04\.1/);
+});
+
 test("renderOverview wraps the body with usage, platforms and source", () => {
   const overview = renderOverview(AGENT, "Intro.\n\n## Image\n\n- Feature\n");
 

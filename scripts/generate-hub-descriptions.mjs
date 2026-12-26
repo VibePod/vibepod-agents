@@ -57,7 +57,9 @@ export function generateReleasesSection(
   agent,
   { limit = 10, namespace = "vibepod" } = {},
 ) {
+  // A malformed catalog entry (null, a string) is skipped, not fatal.
   const releases = (agent.release_history || [])
+    .filter((r) => r && typeof r === "object")
     .filter((r) => r.image_tag !== "next" && r.image_tag !== "latest")
     .sort((a, b) => (b.released_at || "").localeCompare(a.released_at || ""));
 
