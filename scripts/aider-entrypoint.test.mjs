@@ -123,6 +123,43 @@ test("set_mode changes the directory it checked, not a symlink swapped in before
   });
 });
 
+test("started as a user other than root, the entrypoint runs the command itself", async () => {
+  await withDir(async (dir) => {
+    const home = join(dir, "home");
+    const bin = join(dir, "bin");
+    await mkdir(bin);
+    // `docker run --user 1000:1000`: gosu cannot switch users from there.
+    const stubs = {
+      id: '[ "$1" = -u ] && { echo 1000; exit 0; }; exec /usr/bin/id "$@"',
+      gosu: "echo \"error: failed switching to '$1': operation not permitted\" >&2; exit 1",
+      groupadd: "exit 1",
+      useradd: "exit 1",
+    };
+    for (const [name, body] of Object.entries(stubs)) {
+      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    const source = (await readFile(ENTRYPOINT, "utf8")).replaceAll(
+      "/workspace",
+      join(dir, "workspace"),
+    );
+    const { stdout } = await execFileAsync(
+      "sh",
+      ["-c", source, "entrypoint", "sh", "-c", 'echo "$HOME"'],
+      {
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          HOME: home,
+          USER_UID: "",
+          USER_GID: "",
+          SSL_CERT_FILE: "",
+        },
+      },
+    );
+    assert.equal(stdout, `${home}\n`);
+  });
+});
+
 test("as root the entrypoint takes over what an earlier run left", async (t) => {
   if (process.getuid() !== 0) {
     t.skip("changing ownership needs root");

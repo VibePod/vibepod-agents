@@ -147,4 +147,9 @@ export LOGNAME="$USER_NAME"
 # gosu unsets HOME and re-derives it from the passwd entry, which is wrong when
 # the uid already existed in the base image. Re-assert it explicitly; `env` does
 # not re-parse the forwarded argv, so quoted prompts and --flags stay intact.
+# Started as another user already (docker run --user), there is no one to
+# switch from, and gosu would fail.
+if [ "$(id -u)" -ne 0 ]; then
+    exec env HOME="$HOME" "$@"
+fi
 exec gosu "$USER_UID:$USER_GID" env HOME="$HOME" "$@"
