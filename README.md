@@ -28,6 +28,7 @@ docker/
   cursor/
   junie/
   warp/
+  aider/
 .github/workflows/
   build.yml
   auto-release.yml
@@ -65,6 +66,7 @@ scripts/
 | `cursor` | `vibepod/cursor` | [script:cursor.com/install](https://cursor.com/install) |
 | `junie` | `vibepod/junie` | [npm:@jetbrains/junie](https://www.npmjs.com/package/@jetbrains/junie) (downloads the matching [github:JetBrains/junie](https://github.com/JetBrains/junie/releases) release zip) |
 | `warp` | `vibepod/warp` | [redirect:app.warp.dev/download/agent-cli/artifact](https://app.warp.dev/download/agent-cli/artifact?os=linux&arch=x86_64) |
+| `aider` | `vibepod/aider` | [pypi:aider-chat](https://pypi.org/project/aider-chat/) |
 
 Defaults:
 
@@ -179,6 +181,7 @@ git push
   - `jcode` -> `1jehuang/jcode`
 - Current PyPI tracked containers:
   - `tau` -> `tau-ai`
+  - `aider` -> `aider-chat`
 - Current install-script tracked containers (version parsed from the vendor installer):
   - `cursor` -> `https://cursor.com/install`
 - Current redirect tracked containers (version parsed from the redirect target of the vendor download endpoint):
