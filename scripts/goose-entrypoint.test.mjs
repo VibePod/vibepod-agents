@@ -361,6 +361,63 @@ test("the entrypoint stops when its home would be created through a symlink", as
   });
 });
 
+// Starts the whole entrypoint as root for uid 4242, which has no passwd entry,
+// with useradd and groupadd failing and gosu running the command unchanged.
+async function startAsRoot(dir, command) {
+  const bin = join(dir, "bin");
+  await mkdir(bin);
+  const stubs = {
+    id: '[ "$1" = -u ] && { echo 0; exit 0; }; exec /usr/bin/id "$@"',
+    gosu: 'shift; exec "$@"',
+    groupadd: "exit 1",
+    useradd: "exit 1",
+  };
+  for (const [name, body] of Object.entries(stubs)) {
+    await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  }
+  const source = (await readFile(ENTRYPOINT, "utf8")).replaceAll(
+    "/workspace",
+    join(dir, "workspace"),
+  );
+  return execFileAsync("sh", ["-c", source, "entrypoint", ...command], {
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      HOME: join(dir, "home"),
+      USER_UID: "4242",
+      USER_GID: "4242",
+      SSL_CERT_FILE: "",
+    },
+  });
+}
+
+test("without a passwd entry for the uid, USER and LOGNAME name the uid", async () => {
+  await withDir(async (dir) => {
+    const { stdout, stderr } = await startAsRoot(dir, [
+      "sh",
+      "-c",
+      'echo "$USER $LOGNAME"',
+    ]);
+    assert.equal(stdout, "4242 4242\n");
+    assert.match(stderr, /could not create a passwd entry for uid 4242/);
+  });
+});
+
+for (const [before, after] of [
+  [0o700, 0o700],
+  [0o777, 0o755],
+]) {
+  test(`a workspace with mode ${before.toString(8)} is left with mode ${after.toString(8)}`, async () => {
+    await withDir(async (dir) => {
+      const workspace = join(dir, "workspace");
+      await mkdir(workspace);
+      await chmod(workspace, before);
+      await startAsRoot(dir, ["true"]);
+      assert.equal((await stat(workspace)).mode & 0o777, after);
+    });
+  });
+}
+
 test("started as a user other than root, the entrypoint runs the command itself", async () => {
   await withDir(async (dir) => {
     const home = join(dir, "home");
