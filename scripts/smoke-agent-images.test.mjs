@@ -116,6 +116,23 @@ test("Warp Dockerfile pins a fallback version for direct builds", async () => {
   assert.match(dockerfile, /^ENV WARP_TUI_DISABLE_AUTOUPDATE=1$/m);
 });
 
+test("Amp Dockerfile pins a fallback version for direct builds", async () => {
+  const dockerfile = await readFile(
+    join(repoRoot, "docker/amp/Dockerfile"),
+    "utf8",
+  );
+
+  assert.match(dockerfile, /^ARG AMP_VERSION=0\.0\.\d+-g[0-9a-f]+$/m);
+  assert.match(dockerfile, /npm install -g "@ampcode\/cli@\$\{AMP_VERSION\}"/);
+  assert.match(dockerfile, /^ENV AMP_SKIP_UPDATE_CHECK=1$/m);
+  // Set before the install step, so the build-time run skips it as well.
+  assert.ok(
+    dockerfile.indexOf("ENV AMP_SKIP_UPDATE_CHECK=1") <
+      dockerfile.indexOf("npm install -g"),
+    "AMP_SKIP_UPDATE_CHECK must be set before the install step",
+  );
+});
+
 test("smoke runner skips cleanly when Docker is unavailable", async () => {
   const tempDir = await mkdtemp(join(tmpdir(), "vibepod-agents-smoke-"));
   try {

@@ -28,6 +28,7 @@ docker/
   cursor/
   junie/
   warp/
+  amp/
 .github/workflows/
   build.yml
   auto-release.yml
@@ -65,6 +66,7 @@ scripts/
 | `cursor` | `vibepod/cursor` | [script:cursor.com/install](https://cursor.com/install) |
 | `junie` | `vibepod/junie` | [npm:@jetbrains/junie](https://www.npmjs.com/package/@jetbrains/junie) (downloads the matching [github:JetBrains/junie](https://github.com/JetBrains/junie/releases) release zip) |
 | `warp` | `vibepod/warp` | [redirect:app.warp.dev/download/agent-cli/artifact](https://app.warp.dev/download/agent-cli/artifact?os=linux&arch=x86_64) |
+| `amp` | `vibepod/amp` | [npm:@ampcode/cli](https://www.npmjs.com/package/@ampcode/cli) |
 
 Defaults:
 

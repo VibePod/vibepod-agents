@@ -114,3 +114,9 @@ services:
     build:
       context: ./docker/warp
       dockerfile: Dockerfile
+
+  amp:
+    image: ${AGENT_NAMESPACE:-vibepod}/amp:${IMAGE_TAG:-latest}
+    build:
+      context: ./docker/amp
+      dockerfile: Dockerfile
